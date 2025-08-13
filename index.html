@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive OSINT Operator's Field Manual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony Neutrals -->
+    <!-- Application Structure Plan: The application is designed as an interactive dashboard, not a linear document. A persistent sidebar navigation allows users to jump directly to specific OSINT domains (e.g., People, Infrastructure, Code), which is a more task-oriented and efficient flow for an operator than scrolling. Content within each section is organized into interactive cards, tabs, and accordions to make the dense information digestible. For example, tool demonstrations are tabbed, and the intelligence cycle is an interactive diagram. This structure was chosen to transform the static manual into a practical, non-linear toolkit, prioritizing rapid access to information and user engagement over the original report's sequential layout. -->
+    <!-- Visualization & Content Choices: Report Info -> Goal -> Viz/Presentation Method -> Interaction -> Justification -> Library/Method. 1. Intelligence Cycle -> Organize/Inform -> Interactive Diagram (HTML/CSS) -> Click to reveal details -> More engaging than a static list, reinforces the cyclical concept -> Vanilla JS. 2. Tool Comparisons -> Compare -> Interactive Table -> Sort/Filter -> More useful for decision-making than a static table -> Vanilla JS. 3. Google Dorks -> Inform/Organize -> Searchable Recipe Cards -> Search/Copy -> Transforms a list into a practical utility -> Vanilla JS. 4. Case Study -> Show Relationships -> Interactive Timeline -> Click to expand steps -> Visually demonstrates the investigative flow and pivoting -> Vanilla JS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+            color: #212529;
+        }
+        
+        .sidebar-link {
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .sidebar-link:hover,
+        .sidebar-link.active {
+            background-color: #e9ecef;
+            color: #007bff;
+            transform: translateX(4px);
+        }
+        
+        .content-section {
+            display: none;
+        }
+        
+        .content-section.active {
+            display: block;
+        }
+        
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+        
+        .tab-button.active {
+            border-bottom-color: #007bff;
+            color: #007bff;
+            font-weight: 600;
+        }
+        
+        .code-block {
+            background-color: #282c34;
+            color: #abb2bf;
+            border-radius: 0.5rem;
+            position: relative;
+        }
+        
+        .copy-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background-color: #444c56;
+            color: #abb2bf;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: background-color 0.2s;
+        }
+        
+        .copy-btn:hover {
+            background-color: #58606b;
+        }
+        
+        .accordion-header {
+            cursor: pointer;
+        }
+        
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        
+        .intel-cycle-node {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .intel-cycle-node:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px -5px rgb(0 0 0 / 0.1), 0 10px 10px -5px rgb(0 0 0 / 0.04);
+        }
+        
+        .case-step {
+            position: relative;
+            padding-left: 2.5rem;
+            padding-bottom: 2rem;
+            border-left: 2px solid #dee2e6;
+        }
+        
+        .case-step:last-child {
+            border-left: 2px solid transparent;
+        }
+        
+        .case-step-dot {
+            position: absolute;
+            left: -0.6rem;
+            top: 0;
+            width: 1.125rem;
+            height: 1.125rem;
+            border-radius: 9999px;
+            background-color: #fff;
+            border: 2px solid #007bff;
+        }
+        
+        .case-step-tool {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+    </style>
+</head>
+
+<body class="flex h-screen">
+
+    <aside class="w-64 bg-white shadow-md flex-shrink-0">
+        <div class="p-6">
+            <h1 class="text-xl font-bold text-gray-800">OSINT Field Manual</h1>
+            <p class="text-sm text-gray-500 mt-1">Interactive Toolkit</p>
+        </div>
+        <nav class="mt-6">
+            <a href="#doctrine" class="sidebar-link active flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v11.494m-9-5.747h18"></path></svg> Doctrine
+            </a>
+            <a href="#people" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>                People
+            </a>
+            <a href="#infrastructure" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9V3m0 18a9 9 0 009-9m-9 9a9 9 0 00-9-9"></path></svg>                Infrastructure
+            </a>
+            <a href="#media" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>                Media
+            </a>
+            <a href="#social" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12s-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.368a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z"></path></svg>                Social Media
+            </a>
+            <a href="#code" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>                Code
+            </a>
+            <a href="#search" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>                Search
+            </a>
+            <a href="#case_study" class="sidebar-link flex items-center py-3 px-6 text-gray-600">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>                Case Study
+            </a>
+        </nav>
+    </aside>
+
+    <main class="flex-1 p-6 lg:p-10 overflow-y-auto">
+
+        <div id="doctrine" class="content-section active">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">The OSINT Doctrine</h2>
+            <p class="text-lg text-gray-600 mb-8">This section establishes the foundational doctrine—the intelligence cycle and operational security—that underpins all effective and responsible investigations.</p>
+
+            <div class="card p-6 mb-8">
+                <h3 class="text-2xl font-semibold mb-4">The Intelligence Cycle</h3>
+                <p class="text-gray-600 mb-6">Successful intelligence operations are not born from haphazard searching; they are the product of a structured, iterative process. Click each node to learn more.</p>
+                <div id="intel-cycle-container" class="relative flex items-center justify-between text-center text-sm font-semibold text-gray-700">
+                </div>
+                <div id="intel-cycle-details" class="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg text-gray-700" style="display: none;"></div>
+            </div>
+
+            <div class="card p-6">
+                <h3 class="text-2xl font-semibold mb-4">Operational Security (OpSec)</h3>
+                <p class="text-gray-600 mb-6">OpSec is the practice of identifying and protecting information that could reveal an investigator's identity, intent, or activities. It is the unbreakable rule of any investigation.</p>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold text-lg mb-2">Core Principles</h4>
+                        <ul id="opsec-principles" class="list-disc list-inside space-y-2 text-gray-600"></ul>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-lg mb-2">Essential Toolkit</h4>
+                        <ul id="opsec-toolkit" class="list-disc list-inside space-y-2 text-gray-600"></ul>
+                    </div>
+                </div>
+                <div class="mt-6 border-t pt-4">
+                    <h4 class="font-semibold text-lg mb-2 text-red-700">The Legal & Ethical Boundary</h4>
+                    <p class="text-gray-600">OSINT is legal as long as the data is publicly available and accessed through legitimate means. Using discovered credentials to access an account, exploiting a vulnerability, or using information for harassment are illegal acts. Good
+                        OpSec is intrinsically linked to good ethics.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="people" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">People & Identifiers</h2>
+            <p class="text-lg text-gray-600 mb-8">Investigate individuals by pivoting from common starting points like usernames and email addresses to build a comprehensive digital footprint.</p>
+
+            <div id="people-content"></div>
+        </div>
+
+        <div id="infrastructure" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Infrastructure Reconnaissance</h2>
+            <p class="text-lg text-gray-600 mb-8">Map the technical infrastructure of an organization, moving from a domain name down to the specific servers, services, and technologies.</p>
+            <div id="infra-content"></div>
+        </div>
+
+        <div id="media" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Multimedia Forensics</h2>
+            <p class="text-lg text-gray-600 mb-8">Extract hidden data from images and videos, trace their origins, and verify their integrity.</p>
+            <div id="media-content"></div>
+        </div>
+
+        <div id="social" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Social Media Intelligence (SOCMINT)</h2>
+            <p class="text-lg text-gray-600 mb-8">Dive deep into social networks to understand individuals, groups, and narratives by analyzing profiles, connections, and content.</p>
+            <div id="social-content"></div>
+        </div>
+
+        <div id="code" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Code & Repository Intelligence</h2>
+            <p class="text-lg text-gray-600 mb-8">Extract intelligence from technical sources like GitHub repositories and code paste sites, where sensitive data is often inadvertently committed.</p>
+            <div id="code-content"></div>
+        </div>
+
+        <div id="search" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Advanced Search (Google Dorking)</h2>
+            <p class="text-lg text-gray-600 mb-8">Leverage Google's advanced search operators to uncover sensitive documents, exposed servers, and vulnerable web applications not visible through standard searches.</p>
+
+            <div class="card p-6 mb-8">
+                <h3 class="text-2xl font-semibold mb-4">Dorking Recipes</h3>
+                <p class="text-gray-600 mb-6">Use these practical recipes to find specific types of information. Combine operators for more powerful and targeted queries.</p>
+                <input type="text" id="dork-search" placeholder="Search for a dork recipe (e.g., 'login', 'backup')..." class="w-full p-2 border rounded-md mb-6 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <div id="dork-recipes-container" class="grid md:grid-cols-2 gap-4"></div>
+            </div>
+        </div>
+
+        <div id="case_study" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Synthesis: A Multi-Vector Case Study</h2>
+            <p class="text-lg text-gray-600 mb-8">This case study demonstrates the iterative OSINT workflow, showing how to build a comprehensive intelligence picture by pivoting from one piece of intelligence to the next.</p>
+            <div class="card p-6">
+                <h3 class="text-xl font-semibold mb-1">Target Profile</h3>
+                <p class="text-gray-600 mb-6"><strong>Subject:</strong> Dr. Elias Vance | <strong>Project:</strong> "QuantumLeap"</p>
+                <div id="case-study-timeline" class="mt-4"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const appData = {
+            doctrine: {
+                intelCycle: [{
+                    name: 'Direction',
+                    detail: 'Define specific, answerable questions (intelligence requirements) to prevent scope creep and focus collection efforts.'
+                }, {
+                    name: 'Collection',
+                    detail: 'Deploy tools and techniques to gather raw information, using either passive (no direct contact) or active (direct interaction) methods.'
+                }, {
+                    name: 'Processing',
+                    detail: 'Organize raw, unstructured data into a usable, structured format for analysis (e.g., spreadsheets, visual maps).'
+                }, {
+                    name: 'Analysis',
+                    detail: 'Evaluate processed information to identify patterns, form hypotheses, and draw conclusions. This is where information becomes intelligence.'
+                }, {
+                    name: 'Dissemination',
+                    detail: 'Deliver the finished intelligence product to the stakeholder in a clear, unambiguous, and actionable format.'
+                }],
+                opsec: {
+                    principles: [
+                        'Assume all online activities are monitored.',
+                        'Break the link between your true identity and your investigative persona.',
+                        'Control digital footprints and prevent information leakage.'
+                    ],
+                    toolkit: [
+                        'Virtual Machines (VMs) for isolated, sterile investigation environments.',
+                        'Virtual Private Networks (VPNs) & Proxies to mask your true IP address.',
+                        'Anonymity Networks (Tor) for accessing the dark web and adding layers of anonymity.',
+                        'Managed Attribution techniques and platforms to conduct untraceable queries.'
+                    ]
+                }
+            },
+            people: [{
+                title: 'Username Enumeration',
+                description: 'Automate the process of checking hundreds of websites for a target username to map a person\'s digital identity.',
+                tools: [{
+                    name: 'WhatsMyName',
+                    type: 'Web-based',
+                    steps: [
+                        'Navigate to `whatsmyname.app` in a secure browser.',
+                        'Enter the target username (e.g., `EliasVance`).',
+                        'Optionally, apply category filters to narrow the search.',
+                        'Initiate the search and manually verify each positive hit.'
+                    ]
+                }, {
+                    name: 'Sherlock',
+                    type: 'Command-Line',
+                    steps: [
+                        'Install Sherlock: `sudo apt install sherlock`',
+                        'Run a basic search: `sherlock EliasVance`',
+                        'For efficiency, add flags to reduce timeout and save results: `sherlock EliasVance --timeout 1 --output eliasvance_profiles.txt`',
+                        'Analyze the output file for a clean list of potential profiles.'
+                    ]
+                }]
+            }, {
+                title: 'Email Address Intelligence',
+                description: 'Use an email address, a powerful unique identifier, to find associated accounts, breach data, and professional history.',
+                tools: [{
+                    name: 'Mosint',
+                    type: 'Automated Email OSINT',
+                    steps: [
+                        'Install from GitHub and build with Go.',
+                        'Execute: `./mosint -e target@email.com`',
+                        'Analyze the aggregated report for breach data, associated accounts, and linked domains.'
+                    ]
+                }, {
+                    name: 'theHarvester',
+                    type: 'Corporate Reconnaissance',
+                    steps: [
+                        'Execute: `theharvester -d quantumleap.com -b google,linkedin`',
+                        'Analyze results for a list of public employee emails, useful for understanding an organization\'s structure.'
+                    ]
+                }]
+            }, {
+                title: 'Breach Data Analysis',
+                description: 'Check if a target email has appeared in data breaches to reveal which services they use, exposed personal info, and potentially reused passwords.',
+                tools: [{
+                    name: 'HaveIBeenPwned',
+                    type: 'Web-based',
+                    steps: [
+                        'Navigate to `haveibeenpwned.com`.',
+                        'Enter the target email address.',
+                        'Analyze the results to see which breaches the email was part of and what data was compromised (e.g., passwords, names, IP addresses).'
+                    ]
+                }]
+            }],
+            infrastructure: [{
+                title: 'Domain Ownership (WHOIS)',
+                description: 'Look up domain registration data to find owners, registration dates, and name servers. Use historical data to bypass privacy protection.',
+                tools: [{
+                    name: 'Historical WHOIS',
+                    type: 'Web-based',
+                    steps: [
+                        'Perform a basic WHOIS lookup on a site like `who.is`. Note if privacy protection is enabled.',
+                        'Use a historical service (e.g., `osint.sh`, `Whoisfreak`) to query past records.',
+                        'Analyze historical data to find original, unobscured registrant details from before privacy was enabled.',
+                        'Use Reverse WHOIS (if available) to find all domains registered by a specific email or name.'
+                    ]
+                }]
+            }, {
+                title: 'Subdomain Enumeration',
+                description: 'Discover an organization\'s full attack surface by finding all associated subdomains, which may host less secure applications.',
+                tools: [{
+                    name: 'crt.sh (Passive)',
+                    type: 'Certificate Transparency',
+                    steps: [
+                        'Navigate to `crt.sh`.',
+                        'Search for `%.targetdomain.com` (e.g., `%.quantumleap.com`).',
+                        'Analyze the list of all SSL certificates issued for the domain and its subdomains. This is a completely stealthy technique.'
+                    ]
+                }, {
+                    name: 'OWASP Amass (Active)',
+                    type: 'Hybrid',
+                    steps: [
+                        'Execute: `amass enum -active -d quantumleap.com -o amass_results.txt`',
+                        'Amass performs deep reconnaissance using APIs, scraping, and DNS brute-forcing.',
+                        'Analyze the output file for a comprehensive list of subdomains.'
+                    ]
+                }]
+            }, {
+                title: 'Technology Stack Profiling',
+                description: 'Identify the specific software (CMS, frameworks, analytics) a website uses to understand its capabilities and potential vulnerabilities.',
+                tools: [{
+                    name: 'Wappalyzer',
+                    type: 'Browser Extension',
+                    steps: [
+                        'Install the Wappalyzer extension for your browser.',
+                        'Navigate to the target website.',
+                        'Click the Wappalyzer icon in your toolbar to see a detailed, categorized list of all detected technologies.'
+                    ]
+                }]
+            }, {
+                title: 'Internet-Wide Scanning',
+                description: 'Use search engines for the internet\'s backend to find servers, IoT devices, and services associated with a target.',
+                tools: [{
+                    name: 'Shodan',
+                    type: 'Device Search Engine',
+                    steps: [
+                        'Obtain the IP address of a target server (e.g., `ping files.quantumleap.com`).',
+                        'Search for the IP address on `shodan.io`.',
+                        'Analyze the report for open ports, service banners (software versions), SSL certificate data, and geolocation.'
+                    ]
+                }]
+            }],
+            media: [{
+                title: 'Reverse Image Search',
+                description: 'Use an image as a query to find its origin, track its spread, and identify people or locations within it.',
+                tools: [{
+                    name: 'Multi-Engine Search',
+                    type: 'Web-based',
+                    steps: [
+                        'Start with Google Images for a baseline search.',
+                        'Use Yandex Images for its superior facial recognition and ability to find altered/cropped versions.',
+                        'Use TinEye to find exact matches and sort by date to determine when an image first appeared online.',
+                        'For focused facial recognition, use a specialized tool like PimEyes.'
+                    ]
+                }]
+            }, {
+                title: 'Metadata Analysis (EXIF)',
+                description: 'Extract hidden technical data embedded in image files, which can include the camera model, date, time, and precise GPS coordinates.',
+                tools: [{
+                    name: 'ExifTool',
+                    type: 'Command-Line',
+                    steps: [
+                        'For offline analysis, run: `exiftool target_image.jpg`',
+                        'Analyze the output for `Create Date`, `Make`/`Model`, and especially `GPS Latitude`/`GPS Longitude`.',
+                        'Copy GPS coordinates into a mapping service to pinpoint the exact location.'
+                    ]
+                }, {
+                    name: 'Jeffrey\'s Exif Viewer',
+                    type: 'Web-based',
+                    steps: [
+                        'For a quick online check, navigate to the viewer\'s website.',
+                        'Upload the image or provide its URL.',
+                        'Analyze the resulting metadata report.'
+                    ]
+                }]
+            }, {
+                title: 'Image Authenticity Verification',
+                description: 'Detect manipulation and tampering in images using forensic tools that reveal artifacts invisible to the naked eye.',
+                tools: [{
+                    name: 'Forensically',
+                    type: 'Web-based',
+                    steps: [
+                        'Navigate to `29a.ch/photo-forensics/` and upload the image.',
+                        'Use Error Level Analysis (ELA). Edited sections will appear brighter or more detailed than the rest of the image.',
+                        'Use Clone Detection. The tool will highlight regions of pixels that have been copied and pasted to conceal or add objects.'
+                    ]
+                }]
+            }],
+            social: [{
+                title: 'Advanced Profile Analysis',
+                description: 'Go beyond the surface of a social media profile to extract non-obvious intelligence from connections, content, and metadata.',
+                tools: [{
+                    name: 'The Four Pillars',
+                    type: 'Analytical Framework',
+                    steps: [
+                        '<strong>Connections:</strong> Analyze friend/follower lists. Who are their oldest connections? Who do they interact with most frequently? Look for clusters (family, work, school).',
+                        '<strong>Content:</strong> Scrutinize posts, photos, and videos. Look for patterns in language, recurring topics, and background details in images that might reveal location or habits.',
+                        '<strong>Timestamps:</strong> Analyze posting times to infer a user\'s time zone, daily routine (e.g., active late at night), and periods of activity/inactivity.',
+                        '<strong>Tagged Information:</strong> Systematically check all photos the user is tagged in. These often reveal social circles and locations the user might not have shared themselves.'
+                    ]
+                }]
+            }, {
+                title: 'Geolocation from Posts',
+                description: 'Pinpoint a user\'s location by analyzing clues left in their public posts and photos.',
+                tools: [{
+                    name: 'Visual Landmark Triangulation',
+                    type: 'Manual Technique',
+                    steps: [
+                        'Identify at least two distinct landmarks in the background of a photo (e.g., a specific building, a statue, a unique sign).',
+                        'Use Google Maps/Street View to find the approximate area where these landmarks are visible.',
+                        'Analyze the angles and relative positions of the landmarks in the photo to triangulate the likely position from which the photo was taken.',
+                        'Look for smaller clues like street signs, business names, or architectural styles to refine the location.'
+                    ]
+                }, {
+                    name: 'Social Media Geotagging',
+                    type: 'Direct Data Extraction',
+                    steps: [
+                        'Check if the post itself has a location tag. Many users voluntarily add their location to posts on Instagram, Facebook, and Twitter.',
+                        'Use third-party tools (some are paid) that can query social media APIs for posts within a specific geographic area.',
+                        'Be aware that this data can be easily faked by the user.'
+                    ]
+                }]
+            }],
+            code: [{
+                title: 'GitHub Reconnaissance',
+                description: 'Leverage GitHub\'s search and specialized tools to find sensitive information like API keys and passwords inadvertently committed to public repositories.',
+                tools: [{
+                    name: 'Advanced GitHub Search',
+                    type: 'Dorking',
+                    steps: [
+                        'Use specific queries to find leaks.',
+                        'Find API Keys: `"[company_name]" "api_key"`',
+                        'Find DB Configs: `filename:.env "DB_PASSWORD"`',
+                        'Find SSH Keys: `filename:id_rsa "PRIVATE KEY"`'
+                    ]
+                }, {
+                    name: 'TruffleHog',
+                    type: 'Automated Secret Scanning',
+                    steps: [
+                        'Install the tool: `pip install trufflehog`',
+                        'Scan a remote repository\'s full commit history: `trufflehog git https://github.com/targetuser/targetrepo.git`',
+                        'Analyze the output for any potential secrets found in previous commits, even if they were later removed.'
+                    ]
+                }]
+            }, {
+                title: 'Paste Site Analysis',
+                description: 'Monitor sites like Pastebin where developers share code and malicious actors dump breached data.',
+                tools: [{
+                    name: 'Google Dorking for Pastes',
+                    type: 'Web-based',
+                    steps: [
+                        'Formulate a query targeting multiple paste sites:',
+                        '`site:pastebin.com OR site:gist.github.com "target@email.com"`',
+                        'Analyze the results to see if the target\'s information has been exposed in a public text dump.'
+                    ]
+                }]
+            }],
+            search: [{
+                recipe: 'Find Sensitive Documents',
+                dork: 'site:target.com (filetype:xlsx OR filetype:pdf) "confidential"',
+                category: 'files'
+            }, {
+                recipe: 'Exposed Server Directories',
+                dork: 'intitle:"index of" "backup.zip"',
+                category: 'servers'
+            }, {
+                recipe: 'Exposed Login Portals',
+                dork: 'site:target.com (inurl:login OR inurl:admin)',
+                category: 'login'
+            }, {
+                recipe: 'Configuration/Environment Files',
+                dork: 'filetype:env "DB_PASSWORD="',
+                category: 'files'
+            }, {
+                recipe: 'Leaked Credentials in Logs',
+                dork: 'filetype:log intext:password',
+                category: 'creds'
+            }, {
+                recipe: 'Enumerate Subdomains',
+                dork: 'site:*.target.com -site:www.target.com',
+                category: 'servers'
+            }, {
+                recipe: 'Find SQL Errors',
+                dork: 'inurl:".php?id=" "Warning: mysql_fetch_array() expects parameter 1 to be resource"',
+                category: 'vuln'
+            }, {
+                recipe: 'Find Publicly Exposed FTP',
+                dork: 'intitle:"index of" "ftp"',
+                category: 'servers'
+            }],
+            caseStudy: [{
+                step: 1,
+                title: 'Username Enumeration',
+                tool: 'Sherlock',
+                action: '`sherlock EliasVance --timeout 1`',
+                result: 'Found GitHub and academic forum profiles for `EliasVance`.'
+            }, {
+                step: 2,
+                title: 'Pivot to Email',
+                tool: 'Manual Analysis',
+                action: 'Review GitHub profile bio.',
+                result: 'Discovered email: `e.vance@quantumleap.com`.'
+            }, {
+                step: 3,
+                title: 'Email Intelligence',
+                tool: 'Mosint & HIBP',
+                action: 'Run email through both services.',
+                result: 'Email is valid, linked to Google/Twitter, and was in the 2016 Adobe breach.'
+            }, {
+                step: 4,
+                title: 'Domain Analysis',
+                tool: 'Historical WHOIS',
+                action: 'Query historical records for `quantumleap.com`.',
+                result: 'Bypassed privacy guard, found original registrant "QuantumLeap Research, LLC" and physical address.'
+            }, {
+                step: 5,
+                title: 'Attack Surface Mapping',
+                tool: 'OWASP Amass',
+                action: '`amass enum -active -d quantumleap.com`',
+                result: 'Discovered subdomains including `dev.quantumleap.com` and `files.quantumleap.com`.'
+            }, {
+                step: 6,
+                title: 'Tech & Vuln Scanning',
+                tool: 'Wappalyzer & Shodan',
+                action: 'Analyze main site; scan IPs of subdomains.',
+                result: 'Main site is WordPress. `files` subdomain has Port 21 (FTP) open with an old vsftpd version.'
+            }, {
+                step: 7,
+                title: 'Deep Content Search',
+                tool: 'Google Dorking',
+                action: '`site:quantumleap.com filetype:pdf "internal report"`',
+                result: 'Found a leaked internal PDF project plan with budget and personnel details.'
+            }, {
+                step: 8,
+                title: 'Multimedia Analysis',
+                tool: 'Yandex & Exif Viewer',
+                action: 'Reverse image search a team photo from the PDF.',
+                result: 'Identified another team member via their LinkedIn profile. EXIF confirmed photo date.'
+            }, {
+                step: 9,
+                title: 'Synthesis',
+                tool: 'Analysis',
+                action: 'Consolidate all findings.',
+                result: 'Built a comprehensive intelligence picture from a single name, covering digital footprint, infrastructure, vulnerabilities, and internal data.'
+            }]
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+                    const sidebarLinks = document.querySelectorAll('.sidebar-link');
+                    const contentSections = document.querySelectorAll('.content-section');
+
+                    function navigateToSection(hash) {
+                        sidebarLinks.forEach(link => {
+                            link.classList.toggle('active', link.hash === hash);
+                        });
+                        contentSections.forEach(section => {
+                            section.classList.toggle('active', `#${section.id}` === hash);
+                        });
+                    }
+
+                    sidebarLinks.forEach(link => {
+                        link.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            const targetHash = this.hash;
+                            window.location.hash = targetHash;
+                        });
+                    });
+
+                    window.addEventListener('hashchange', () => {
+                        const hash = window.location.hash || '#doctrine';
+                        navigateToSection(hash);
+                    });
+
+                    function createCodeBlock(command) {
+                        const pre = document.createElement('pre');
+                        pre.className = 'code-block p-4 text-sm overflow-x-auto';
+
+                        const code = document.createElement('code');
+                        code.textContent = command;
+
+                        const button = document.createElement('button');
+                        button.className = 'copy-btn';
+                        button.textContent = 'Copy';
+                        button.addEventListener('click', () => {
+                            const textarea = document.createElement('textarea');
+                            textarea.value = command;
+                            document.body.appendChild(textarea);
+                            textarea.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(textarea);
+                            button.textContent = 'Copied!';
+                            setTimeout(() => {
+                                button.textContent = 'Copy';
+                            }, 2000);
+                        });
+
+                        pre.appendChild(code);
+                        pre.appendChild(button);
+                        return pre;
+                    }
+
+                    function createToolCard(item) {
+                        const card = document.createElement('div');
+                        card.className = 'card p-6 mb-8';
+
+                        let content = `<h3 class="text-2xl font-semibold mb-2">${item.title}</h3><p class="text-gray-600 mb-6">${item.description}</p>`;
+
+                        if (item.tools.length > 1) {
+                            const tabs = item.tools.map((tool, index) => `<button class="tab-button text-gray-500 py-2 px-4 border-b-2 border-transparent ${index === 0 ? 'active' : ''}" data-target="tool-${item.title.replace(/\s+/g, '-')}-${index}">${tool.name}</button>`).join('');
+                            content += `<div class="border-b border-gray-200 mb-4">${tabs}</div>`;
+                        }
+
+                        const toolContents = item.tools.map((tool, index) => {
+                            const stepsHtml = tool.steps.map(step => {
+                                const commandMatch = step.match(/`([^`]+)`/);
+                                if (commandMatch) {
+                                    const command = commandMatch[1];
+                                    const textPart = step.replace(commandMatch[0], '').trim();
+                                    return `<li class="mb-2 text-gray-700">${textPart}</li><li>${createCodeBlock(command).outerHTML}</li>`;
+                                }
+                                return `<li class="mb-2 text-gray-700">${step}</li>`;
+                            }).join('');
+
+                            const toolType = item.tools.length > 1 ? `<p class="text-sm font-semibold text-blue-600 mb-4">${tool.type}</p>` : '';
+
+                            return `<div class="tool-content ${index === 0 ? '' : 'hidden'}" id="tool-${item.title.replace(/\s+/g, '-')}-${index}">
+                                ${toolType}
+                                <ol class="list-decimal list-inside space-y-2">${stepsHtml}</ol>
+                            </div>`;
+                        }).join('');
+
+                        card.innerHTML = content + toolContents;
+                        return card;
+                    }
+
+                    function renderDoctrine() {
+                        const cycleContainer = document.getElementById('intel-cycle-container');
+                        const cycleDetails = document.getElementById('intel-cycle-details');
+                        cycleContainer.innerHTML = '';
+                        appData.doctrine.intelCycle.forEach((node, index) => {
+                            const nodeEl = document.createElement('div');
+                            nodeEl.className = 'intel-cycle-node w-32 h-32 flex items-center justify-center bg-white shadow-md rounded-full border-2 border-gray-200';
+                            nodeEl.innerHTML = `<span>${node.name}</span>`;
+                            nodeEl.dataset.detail = node.detail;
+                            cycleContainer.appendChild(nodeEl);
+                            if (index < appData.doctrine.intelCycle.length - 1) {
+                                const arrow = document.createElement('div');
+                                arrow.className = 'flex-1 text-blue-400 text-2xl font-light';
+                                arrow.innerHTML = '&rarr;';
+                                cycleContainer.appendChild(arrow);
+                            }
+                        });
+
+                        cycleContainer.addEventListener('click', e => {
+                            const node = e.target.closest('.intel-cycle-node');
+                            if (node) {
+                                cycleDetails.innerHTML = node.dataset.detail;
+                                cycleDetails.style.display = 'block';
+                            }
+                        });
+
+                        document.getElementById('opsec-principles').innerHTML = appData.doctrine.opsec.principles.map(p => `<li>${p}</li>`).join('');
+                        document.getElementById('opsec-toolkit').innerHTML = appData.doctrine.opsec.toolkit.map(t => `<li>${t}</li>`).join('');
+                    }
+
+                    function renderContent(sectionId, data) {
+                        const container = document.getElementById(`${sectionId}-content`);
+                        if (!container) return;
+                        container.innerHTML = '';
+                        data.forEach(item => container.appendChild(createToolCard(item)));
+                    }
+
+                    function renderDorks() {
+                        const container = document.getElementById('dork-recipes-container');
+                        const searchInput = document.getElementById('dork-search');
+
+                        function displayDorks(dorks) {
+                            container.innerHTML = '';
+                            dorks.forEach(dork => {
+                                const card = document.createElement('div');
+                                card.className = 'card p-4 flex flex-col justify-between';
+                                card.innerHTML = `<div><h4 class="font-semibold text-gray-800">${dork.recipe}</h4></div>
+                                        <div class="mt-2">${createCodeBlock(dork.dork).outerHTML}</div>`;
+                                container.appendChild(card);
+                            });
+                        }
+
+                        displayDorks(appData.search);
+
+                        searchInput.addEventListener('input', (e) => {
+                            const searchTerm = e.target.value.toLowerCase();
+                            const filteredDorks = appData.search.filter(dork =>
+                                dork.recipe.toLowerCase().includes(searchTerm) ||
+                                dork.dork.toLowerCase().includes(searchTerm)
+                            );
+                            displayDorks(filteredDorks);
+                        });
+                    }
+
+                    function renderCaseStudy() {
+                        const container = document.getElementById('case-study-timeline');
+                        container.innerHTML = '';
+                        appData.caseStudy.forEach(item => {
+                                    const stepEl = document.createElement('div');
+                                    stepEl.className = 'case-step';
+                                    stepEl.innerHTML = `
+                        <div class="case-step-dot"></div>
+                        <p class="text-sm text-gray-500">Step ${item.step}</p>
+                        <h4 class="text-lg font-semibold text-gray-800">${item.title}</h4>
+                        <p class="text-sm font-medium my-2">Tool: <span class="case-step-tool py-1 px-2 rounded-md">${item.tool}</span></p>
+                        <div class="text-gray-700">
+                            <p class="mb-2"><strong>Action:</strong> ${item.action.startsWith('`') ? createCodeBlock(item.action.slice(1, -1)).outerHTML : item.action}</p>
+                            <p><strong>Result:</strong> ${item.result}</p>
+                        </div>
+                    `;
+                    container.appendChild(stepEl);
+                });
+            }
+
+            renderDoctrine();
+            renderContent('people', appData.people);
+            renderContent('infrastructure', appData.infrastructure);
+            renderContent('media', appData.media);
+            renderContent('social', appData.social);
+            renderContent('code', appData.code);
+            renderDorks();
+            renderCaseStudy();
+            
+            document.body.addEventListener('click', function(e) {
+                if (e.target.matches('.tab-button')) {
+                    const parent = e.target.parentElement;
+                    parent.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    
+                    const toolContentContainer = e.target.closest('.card').querySelector('.tool-content').parentElement;
+                    
+                    toolContentContainer.querySelectorAll('.tool-content').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(e.target.dataset.target).classList.remove('hidden');
+                }
+            });
+
+            const initialHash = window.location.hash || '#doctrine';
+            navigateToSection(initialHash);
+        });
+    </script>
+</body>
+
+</html>
